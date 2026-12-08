@@ -89,6 +89,22 @@ describe("Booking Slice", () => {
     )
   })
 
+  it("should use a fallback message when booking error is missing", () => {
+    const state = bookingReducer(
+      undefined,
+      createBooking.rejected(
+        null,
+        "request-1",
+        {}
+      )
+    )
+
+    expect(state.status).toBe("failed")
+    expect(state.error).toBe(
+      "An unexpected error occurred. Please try again."
+    )
+  })
+
   it("should keep booking history when a booking fails", () => {
     const previousBooking = { id: "BOOK-1001" }
 
@@ -110,6 +126,25 @@ describe("Booking Slice", () => {
     expect(state.status).toBe("failed")
     expect(state.currentBooking).toBe(null)
     expect(state.bookingHistory).toEqual([previousBooking])
+  })
+
+  it("should return to idle when booking is aborted", () => {
+    const state = bookingReducer(
+      {
+        status: "loading",
+        currentBooking: null,
+        error: null,
+        bookingHistory: [],
+      },
+      createBooking.rejected(
+        { name: "AbortError", message: "Aborted" },
+        "request-1",
+        {},
+      )
+    )
+
+    expect(state.status).toBe("idle")
+    expect(state.error).toBe(null)
   })
 
   it("should reset current booking without clearing history", () => {
@@ -180,9 +215,7 @@ describe("Booking Slice", () => {
       },
     })
 
-    const result = await store.dispatch(
-      createBooking({})
-    )
+    const result = await store.dispatch(createBooking({}))
 
     expect(result.meta.condition).toBe(true)
     expect(store.getState().booking.status).toBe("loading")

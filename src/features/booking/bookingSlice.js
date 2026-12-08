@@ -81,11 +81,28 @@ const bookingSlice = createSlice({
         state.error = null
       })
 
-      // Booking failed
+      // Booking failed or cancelled
       .addCase(createBooking.rejected, (state, action) => {
+        // Handle cancellation separately
+        if (action.meta.aborted) {
+          state.status = "idle"
+          state.error = null
+          return
+        }
+
+        // Handle normal and unexpected errors
         state.status = "failed"
+
+        const errorMessage = action.error?.message
+
         state.error =
-          action.payload || action.error.message
+          action.payload ||
+          (
+            errorMessage && errorMessage !== "Rejected"
+              ? errorMessage
+              : "An unexpected error occurred. Please try again."
+          )
+
         state.currentBooking = null
       })
 

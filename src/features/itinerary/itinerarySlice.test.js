@@ -12,7 +12,10 @@ import itineraryReducer, {
   selectActivityCount,
 } from "./itinerarySlice"
 
-import { createBooking } from "../booking/bookingSlice"
+import {
+  createBooking,
+  bookingReset,
+} from "../booking/bookingSlice"
 
 const createActivity = (title, cost = 10000) => ({
   destinationId: "kigali",
@@ -27,6 +30,7 @@ describe("Itinerary Slice", () => {
 
     expect(state.days).toHaveLength(3)
     expect(state.activities).toHaveLength(0)
+    expect(state.bookingStatus).toBe("idle")
   })
 
   it("should add a new day", () => {
@@ -269,10 +273,17 @@ describe("Itinerary Slice", () => {
           order: 0,
         },
       ],
+      bookingStatus: "idle",
+      activeBookingRequestId: null,
     }
 
-    const state = itineraryReducer(
+    const pendingState = itineraryReducer(
       initialState,
+      createBooking.pending("request-1", {})
+    )
+
+    const state = itineraryReducer(
+      pendingState,
       createBooking.fulfilled(
         { id: "BOOK-1001" },
         "request-1",
@@ -282,6 +293,7 @@ describe("Itinerary Slice", () => {
 
     expect(state.activities).toEqual([])
     expect(state.days).toHaveLength(1)
+    expect(state.bookingStatus).toBe("succeeded")
   })
 
   it("should keep activities when booking fails", () => {
@@ -297,10 +309,17 @@ describe("Itinerary Slice", () => {
           order: 0,
         },
       ],
+      bookingStatus: "idle",
+      activeBookingRequestId: null,
     }
 
-    const state = itineraryReducer(
+    const pendingState = itineraryReducer(
       initialState,
+      createBooking.pending("request-1", {})
+    )
+
+    const state = itineraryReducer(
+      pendingState,
       createBooking.rejected(
         null,
         "request-1",
@@ -311,5 +330,111 @@ describe("Itinerary Slice", () => {
 
     expect(state.activities).toHaveLength(1)
     expect(state.activities[0].title).toBe("Visit Kigali")
+    expect(state.bookingStatus).toBe("idle")
+  })
+
+  it("should prevent adding activities while booking is loading", () => {
+    let state = itineraryReducer(undefined, { type: "init" })
+
+    state = itineraryReducer(
+      state,
+      activityAdded(createActivity("Activity A"), "day-1")
+    )
+
+    state = itineraryReducer(
+      state,
+      createBooking.pending("request-2", {})
+    )
+
+    const previousCount = state.activities.length
+
+    state = itineraryReducer(
+      state,
+      activityAdded(createActivity("Activity B"), "day-1")
+    )
+
+    expect(state.activities).toHaveLength(previousCount)
+    expect(state.bookingStatus).toBe("loading")
+  })
+
+  it("should prevent editing activities after successful booking", () => {
+    let state = itineraryReducer(undefined, { type: "init" })
+
+    state = itineraryReducer(
+      state,
+      activityAdded(createActivity("Activity A"), "day-1")
+    )
+
+    const activityId = state.activities[0].id
+
+    state = itineraryReducer(
+      state,
+      createBooking.pending("request-3", {})
+    )
+
+    state = itineraryReducer(
+      state,
+      createBooking.fulfilled(
+        { id: "BOOK-1002" },
+        "request-3",
+        {}
+      )
+    )
+
+    state = itineraryReducer(
+      state,
+      activityAdded(createActivity("Activity B"), "day-1")
+    )
+
+    expect(state.activities).toHaveLength(0)
+    expect(state.bookingStatus).toBe("succeeded")
+  })
+
+  it("should unlock itinerary after booking reset", () => {
+    let state = itineraryReducer(undefined, { type: "init" })
+
+    state = itineraryReducer(
+      state,
+      createBooking.pending("request-4", {})
+    )
+
+    state = itineraryReducer(state, bookingReset())
+
+    state = itineraryReducer(
+      state,
+      activityAdded(createActivity("New Activity"), "day-1")
+    )
+
+    expect(state.bookingStatus).toBe("idle")
+    expect(state.activities).toHaveLength(1)
+  })
+
+  it("should ignore stale booking success after reset", () => {
+    let state = itineraryReducer(undefined, { type: "init" })
+
+    state = itineraryReducer(
+      state,
+      activityAdded(createActivity("Keep this activity"), "day-1")
+    )
+
+    state = itineraryReducer(
+      state,
+      createBooking.pending("request-5", {})
+    )
+
+    state = itineraryReducer(state, bookingReset())
+
+    state = itineraryReducer(
+      state,
+      createBooking.fulfilled(
+        { id: "BOOK-1003" },
+        "request-5",
+        {}
+      )
+    )
+
+    expect(state.activities).toHaveLength(1)
+    expect(state.activities[0].title).toBe("Keep this activity")
+    expect(state.bookingStatus).toBe("idle")
   })
 })

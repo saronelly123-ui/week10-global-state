@@ -5,7 +5,11 @@ import {
   createSelector,
 } from "@reduxjs/toolkit"
 
-import { createBooking } from "../booking/bookingSlice"
+import {
+  createBooking,
+  bookingReset,
+} from "../booking/bookingSlice"
+
 import { userLoggedOut } from "../auth/authActions"
 
 const initialState = {
@@ -15,9 +19,17 @@ const initialState = {
     { id: "day-3", title: "Day 3" },
   ],
   activities: [],
+  bookingStatus: "idle",
+  activeBookingRequestId: null,
 }
 
-// Keep activity order numbers consecutive within each day
+function isItineraryLocked(state) {
+  return (
+    state.bookingStatus === "loading" ||
+    state.bookingStatus === "succeeded"
+  )
+}
+
 function normalizeActivityOrders(state, dayId) {
   state.activities
     .filter((activity) => activity.dayId === dayId)
@@ -34,9 +46,9 @@ const itinerarySlice = createSlice({
   reducers: {
     dayAdded: {
       reducer(state, action) {
+        if (isItineraryLocked(state)) return
         state.days.push(action.payload)
       },
-
       prepare(title) {
         return {
           payload: {
@@ -49,6 +61,8 @@ const itinerarySlice = createSlice({
 
     activityAdded: {
       reducer(state, action) {
+        if (isItineraryLocked(state)) return
+
         const dayActivities = state.activities.filter(
           (activity) => activity.dayId === action.payload.dayId
         )
@@ -58,7 +72,6 @@ const itinerarySlice = createSlice({
           order: dayActivities.length,
         })
       },
-
       prepare(activity, dayId) {
         return {
           payload: {
@@ -76,6 +89,8 @@ const itinerarySlice = createSlice({
     },
 
     activityRemoved(state, action) {
+      if (isItineraryLocked(state)) return
+
       const activity = state.activities.find(
         (item) => item.id === action.payload
       )
@@ -92,18 +107,20 @@ const itinerarySlice = createSlice({
     },
 
     activityNotesUpdated(state, action) {
+      if (isItineraryLocked(state)) return
+
       const { id, notes } = action.payload
 
       const activity = state.activities.find(
         (item) => item.id === id
       )
 
-      if (activity) {
-        activity.notes = notes
-      }
+      if (activity) activity.notes = notes
     },
 
     activityMoved(state, action) {
+      if (isItineraryLocked(state)) return
+
       const { activityId, targetDayId } = action.payload
 
       const activity = state.activities.find(
@@ -119,7 +136,6 @@ const itinerarySlice = createSlice({
       if (!targetDayExists || activity.dayId === targetDayId) return
 
       const sourceDayId = activity.dayId
-
       activity.dayId = targetDayId
 
       normalizeActivityOrders(state, sourceDayId)
@@ -127,6 +143,8 @@ const itinerarySlice = createSlice({
     },
 
     activityReordered(state, action) {
+      if (isItineraryLocked(state)) return
+
       const { activityId, direction } = action.payload
 
       const activity = state.activities.find(
@@ -153,8 +171,8 @@ const itinerarySlice = createSlice({
       if (newIndex < 0 || newIndex >= dayActivities.length) return
 
       const otherActivity = dayActivities[newIndex]
-
       const oldOrder = activity.order
+
       activity.order = otherActivity.order
       otherActivity.order = oldOrder
     },
@@ -162,9 +180,39 @@ const itinerarySlice = createSlice({
 
   extraReducers: (builder) => {
     builder
-      .addCase(createBooking.fulfilled, (state) => {
-        state.activities = []
+      .addCase(createBooking.pending, (state, action) => {
+        state.bookingStatus = "loading"
+        state.activeBookingRequestId = action.meta.requestId
       })
+
+      .addCase(createBooking.fulfilled, (state, action) => {
+        if (
+          state.activeBookingRequestId !== action.meta.requestId
+        ) {
+          return
+        }
+
+        state.activities = []
+        state.bookingStatus = "succeeded"
+        state.activeBookingRequestId = null
+      })
+
+      .addCase(createBooking.rejected, (state, action) => {
+        if (
+          state.activeBookingRequestId !== action.meta.requestId
+        ) {
+          return
+        }
+
+        state.bookingStatus = "idle"
+        state.activeBookingRequestId = null
+      })
+
+      .addCase(bookingReset, (state) => {
+        state.bookingStatus = "idle"
+        state.activeBookingRequestId = null
+      })
+
       .addCase(userLoggedOut, () => initialState)
   },
 })

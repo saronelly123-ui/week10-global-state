@@ -6,6 +6,8 @@ import {
 
 import { userLoggedOut } from "../auth/authActions"
 
+const MAX_BOOKING_HISTORY = 20
+
 // Simulate booking API request
 export const createBooking = createAsyncThunk(
   "booking/createBooking",
@@ -77,20 +79,27 @@ const bookingSlice = createSlice({
       .addCase(createBooking.fulfilled, (state, action) => {
         state.status = "succeeded"
         state.currentBooking = action.payload
-        state.bookingHistory.push(action.payload)
+
+        // Add newest booking first
+        state.bookingHistory.unshift(action.payload)
+
+        // Keep only the latest 20 bookings
+        state.bookingHistory = state.bookingHistory.slice(
+          0,
+          MAX_BOOKING_HISTORY
+        )
+
         state.error = null
       })
 
       // Booking failed or cancelled
       .addCase(createBooking.rejected, (state, action) => {
-        // Handle cancellation separately
         if (action.meta.aborted) {
           state.status = "idle"
           state.error = null
           return
         }
 
-        // Handle normal and unexpected errors
         state.status = "failed"
 
         const errorMessage = action.error?.message
@@ -131,5 +140,9 @@ export const selectBookingError = (state) =>
 
 export const selectBookingHistory = (state) =>
   state.booking.bookingHistory
+
+// Get the most recent booking
+export const selectLatestBooking = (state) =>
+  state.booking.bookingHistory[0] || null
 
 export default bookingSlice.reducer

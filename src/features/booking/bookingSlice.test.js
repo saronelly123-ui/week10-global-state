@@ -6,6 +6,7 @@ import bookingReducer, {
   createBooking,
   bookingReset,
   bookingHistoryCleared,
+  selectLatestBooking,
 } from "./bookingSlice"
 
 import { userLoggedOut } from "../auth/authActions"
@@ -67,9 +68,71 @@ describe("Booking Slice", () => {
 
     expect(state.currentBooking).toEqual(secondBooking)
     expect(state.bookingHistory).toEqual([
-      firstBooking,
       secondBooking,
+      firstBooking,
     ])
+  })
+
+  it("should keep only the latest 20 bookings", () => {
+    const previousBookings = Array.from(
+      { length: 20 },
+      (_, index) => ({
+        id: `BOOK-${index + 1}`,
+      })
+    )
+
+    const newBooking = {
+      id: "BOOK-21",
+    }
+
+    const state = bookingReducer(
+      {
+        status: "succeeded",
+        currentBooking: previousBookings[0],
+        error: null,
+        bookingHistory: previousBookings,
+      },
+      createBooking.fulfilled(newBooking, "request-21", {})
+    )
+
+    expect(state.bookingHistory).toHaveLength(20)
+    expect(state.bookingHistory[0]).toEqual(newBooking)
+    expect(state.bookingHistory).not.toContainEqual(
+      previousBookings[19]
+    )
+  })
+
+  it("should return the latest booking from the selector", () => {
+    const latestBooking = {
+      id: "BOOK-1002",
+    }
+
+    const state = {
+      booking: {
+        status: "succeeded",
+        currentBooking: latestBooking,
+        error: null,
+        bookingHistory: [
+          latestBooking,
+          { id: "BOOK-1001" },
+        ],
+      },
+    }
+
+    expect(selectLatestBooking(state)).toEqual(latestBooking)
+  })
+
+  it("should return null when there is no booking history", () => {
+    const state = {
+      booking: {
+        status: "idle",
+        currentBooking: null,
+        error: null,
+        bookingHistory: [],
+      },
+    }
+
+    expect(selectLatestBooking(state)).toBe(null)
   })
 
   it("should set error when booking fails", () => {
@@ -139,7 +202,7 @@ describe("Booking Slice", () => {
       createBooking.rejected(
         { name: "AbortError", message: "Aborted" },
         "request-1",
-        {},
+        {}
       )
     )
 

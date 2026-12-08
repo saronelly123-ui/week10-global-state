@@ -108,7 +108,7 @@ Make sure you have installed:
 ### 1. Clone the repository
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
+git clone https://github.com/saronelly123-ui/week10-global-state.git
 ```
 
 ### 2. Navigate to the project folder

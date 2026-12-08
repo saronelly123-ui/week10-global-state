@@ -1,0 +1,99 @@
+
+import {
+  createSlice,
+  createAsyncThunk,
+} from "@reduxjs/toolkit"
+
+import { userLoggedOut } from "../auth/authActions"
+
+// Simulate booking API request
+export const createBooking = createAsyncThunk(
+  "booking/createBooking",
+  async (bookingDetails, { rejectWithValue }) => {
+    const delay = Math.floor(Math.random() * 1000 + 500)
+
+    await new Promise((resolve) => setTimeout(resolve, delay))
+
+    // 20% chance of failure
+    const shouldFail = Math.random() < 0.2
+
+    if (shouldFail) {
+      return rejectWithValue("Booking failed. Please try again.")
+    }
+
+    return {
+      id: `BOOK-${Date.now()}`,
+      ...bookingDetails,
+      status: "confirmed",
+      createdAt: new Date().toISOString(),
+    }
+  }
+)
+
+const initialState = {
+  status: "idle",
+  currentBooking: null,
+  error: null,
+  bookingHistory: [],
+}
+
+const bookingSlice = createSlice({
+  name: "booking",
+  initialState,
+
+  reducers: {
+    // Reset current booking
+    bookingReset(state) {
+      state.status = "idle"
+      state.currentBooking = null
+      state.error = null
+    },
+
+    // Clear booking history
+    bookingHistoryCleared(state) {
+      state.bookingHistory = []
+    },
+  },
+
+  extraReducers: (builder) => {
+    builder
+      // Booking request started
+      .addCase(createBooking.pending, (state) => {
+        state.status = "loading"
+        state.error = null
+      })
+
+      // Booking successful
+      .addCase(createBooking.fulfilled, (state, action) => {
+        state.status = "succeeded"
+        state.currentBooking = action.payload
+        state.bookingHistory.push(action.payload)
+        state.error = null
+      })
+
+      // Booking failed
+      .addCase(createBooking.rejected, (state, action) => {
+        state.status = "failed"
+        state.error = action.payload || action.error.message
+        state.currentBooking = null
+      })
+
+      // Cross-slice: Reset booking after logout
+      .addCase(userLoggedOut, () => initialState)
+  },
+})
+
+// Actions
+export const {
+  bookingReset,
+  bookingHistoryCleared,
+} = bookingSlice.actions
+
+// Selectors
+export const selectBooking = (state) => state.booking
+export const selectBookingStatus = (state) => state.booking.status
+export const selectCurrentBooking = (state) => state.booking.currentBooking
+export const selectBookingError = (state) => state.booking.error
+export const selectBookingHistory = (state) => state.booking.bookingHistory
+
+export default bookingSlice.reducer

@@ -1,0 +1,51 @@
+
+[
+  {
+    "id": 1,
+    "name": "Volcanoes National Park",
+    "region": "Northern Province",
+    "category": "Nature",
+    "description": "Explore Rwanda's volcanic mountains and enjoy beautiful natural scenery.",
+    "estimatedCost": 50000
+  },
+  {
+    "id": 2,
+    "name": "Nyungwe National Park",
+    "region": "Southern Province",
+    "category": "Nature",
+    "description": "Discover the rainforest, wildlife and scenic walking trails.",
+    "estimatedCost": 40000
+  },
+  {
+    "id": 3,
+    "name": "Akagera National Park",
+    "region": "Eastern Province",
+    "category": "Wildlife",
+    "description": "Enjoy a wildlife experience in Rwanda's savannah landscape.",
+    "estimatedCost": 60000
+  },
+  {
+    "id": 4,
+    "name": "Lake Kivu",
+    "region": "Western Province",
+    "category": "Adventure",
+    "description": "Relax by the lake and enjoy beautiful lakeside views.",
+    "estimatedCost": 25000
+  },
+  {
+    "id": 5,
+    "name": "King's Palace Museum",
+    "region": "Southern Province",
+    "category": "Culture",
+    "description": "Learn about Rwanda's royal history and cultural heritage.",
+    "estimatedCost": 10000
+  },
+  {
+    "id": 6,
+    "name": "Kigali Genocide Memorial",
+    "region": "Kigali",
+    "category": "History",
+    "description": "Visit a memorial and learn about the history of the 1994 Genocide against the Tutsi.",
+    "estimatedCost": 0
+  }
+]

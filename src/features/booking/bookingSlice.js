@@ -18,12 +18,14 @@ export const createBooking = createAsyncThunk(
     const shouldFail = Math.random() < 0.2
 
     if (shouldFail) {
-      return rejectWithValue("Booking failed. Please try again.")
+      return rejectWithValue(
+        "Booking failed. Please try again."
+      )
     }
 
     return {
-      id: `BOOK-${Date.now()}`,
       ...bookingDetails,
+      id: `BOOK-${Date.now()}`,
       status: "confirmed",
       createdAt: new Date().toISOString(),
     }
@@ -74,11 +76,12 @@ const bookingSlice = createSlice({
       // Booking failed
       .addCase(createBooking.rejected, (state, action) => {
         state.status = "failed"
-        state.error = action.payload || action.error.message
+        state.error =
+          action.payload || action.error.message
         state.currentBooking = null
       })
 
-      // Cross-slice: Reset booking after logout
+      // Reset booking after logout
       .addCase(userLoggedOut, () => initialState)
   },
 })
@@ -91,9 +94,17 @@ export const {
 
 // Selectors
 export const selectBooking = (state) => state.booking
-export const selectBookingStatus = (state) => state.booking.status
-export const selectCurrentBooking = (state) => state.booking.currentBooking
-export const selectBookingError = (state) => state.booking.error
-export const selectBookingHistory = (state) => state.booking.bookingHistory
+
+export const selectBookingStatus = (state) =>
+  state.booking.status
+
+export const selectCurrentBooking = (state) =>
+  state.booking.currentBooking
+
+export const selectBookingError = (state) =>
+  state.booking.error
+
+export const selectBookingHistory = (state) =>
+  state.booking.bookingHistory
 
 export default bookingSlice.reducer

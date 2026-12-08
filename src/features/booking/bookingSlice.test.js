@@ -7,6 +7,8 @@ import bookingReducer, {
   bookingHistoryCleared,
 } from "./bookingSlice"
 
+import { userLoggedOut } from "../auth/authActions"
+
 describe("Booking Slice", () => {
   it("should return the initial state", () => {
     const state = bookingReducer(undefined, {
@@ -46,6 +48,29 @@ describe("Booking Slice", () => {
     expect(state.bookingHistory).toHaveLength(1)
   })
 
+  it("should add new bookings without deleting previous history", () => {
+    const firstBooking = { id: "BOOK-1001" }
+    const secondBooking = { id: "BOOK-1002" }
+
+    const initialState = {
+      status: "succeeded",
+      currentBooking: firstBooking,
+      error: null,
+      bookingHistory: [firstBooking],
+    }
+
+    const state = bookingReducer(
+      initialState,
+      createBooking.fulfilled(secondBooking, "request-2", {})
+    )
+
+    expect(state.currentBooking).toEqual(secondBooking)
+    expect(state.bookingHistory).toEqual([
+      firstBooking,
+      secondBooking,
+    ])
+  })
+
   it("should set error when booking fails", () => {
     const state = bookingReducer(
       undefined,
@@ -63,13 +88,38 @@ describe("Booking Slice", () => {
     )
   })
 
-  it("should reset booking state", () => {
+  it("should keep booking history when a booking fails", () => {
+    const previousBooking = { id: "BOOK-1001" }
+
+    const state = bookingReducer(
+      {
+        status: "loading",
+        currentBooking: previousBooking,
+        error: null,
+        bookingHistory: [previousBooking],
+      },
+      createBooking.rejected(
+        null,
+        "request-2",
+        {},
+        "Booking failed. Please try again."
+      )
+    )
+
+    expect(state.status).toBe("failed")
+    expect(state.currentBooking).toBe(null)
+    expect(state.bookingHistory).toEqual([previousBooking])
+  })
+
+  it("should reset current booking without clearing history", () => {
+    const previousBooking = { id: "BOOK-1001" }
+
     const state = bookingReducer(
       {
         status: "succeeded",
-        currentBooking: { id: "BOOK-1001" },
-        error: null,
-        bookingHistory: [{ id: "BOOK-1001" }],
+        currentBooking: previousBooking,
+        error: "Previous error",
+        bookingHistory: [previousBooking],
       },
       bookingReset()
     )
@@ -77,19 +127,40 @@ describe("Booking Slice", () => {
     expect(state.status).toBe("idle")
     expect(state.currentBooking).toBe(null)
     expect(state.error).toBe(null)
+    expect(state.bookingHistory).toEqual([previousBooking])
   })
 
-  it("should clear booking history", () => {
+  it("should clear history without deleting current booking", () => {
+    const currentBooking = { id: "BOOK-1001" }
+
     const state = bookingReducer(
       {
         status: "succeeded",
-        currentBooking: { id: "BOOK-1001" },
+        currentBooking,
         error: null,
-        bookingHistory: [{ id: "BOOK-1001" }],
+        bookingHistory: [currentBooking],
       },
       bookingHistoryCleared()
     )
 
+    expect(state.bookingHistory).toEqual([])
+    expect(state.currentBooking).toEqual(currentBooking)
+  })
+
+  it("should reset all booking data after logout", () => {
+    const state = bookingReducer(
+      {
+        status: "succeeded",
+        currentBooking: { id: "BOOK-1001" },
+        error: "Previous error",
+        bookingHistory: [{ id: "BOOK-1001" }],
+      },
+      userLoggedOut()
+    )
+
+    expect(state.status).toBe("idle")
+    expect(state.currentBooking).toBe(null)
+    expect(state.error).toBe(null)
     expect(state.bookingHistory).toEqual([])
   })
 })

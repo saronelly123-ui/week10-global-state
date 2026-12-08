@@ -5,6 +5,6 @@ import { fetchDestinations } from "./destinationsApi"
 export function useDestinations() {
   return useQuery({
     queryKey: ["destinations"],
-    queryFn: fetchDestinations,
+    queryFn: ({ signal }) => fetchDestinations({ signal }),
   })
 }

@@ -17,12 +17,21 @@ const initialState = {
   activities: [],
 }
 
+// Keep activity order numbers consecutive within each day
+function normalizeActivityOrders(state, dayId) {
+  state.activities
+    .filter((activity) => activity.dayId === dayId)
+    .sort((a, b) => a.order - b.order)
+    .forEach((activity, index) => {
+      activity.order = index
+    })
+}
+
 const itinerarySlice = createSlice({
   name: "itinerary",
   initialState,
 
   reducers: {
-    // Add a new day
     dayAdded: {
       reducer(state, action) {
         state.days.push(action.payload)
@@ -38,7 +47,6 @@ const itinerarySlice = createSlice({
       },
     },
 
-    // Add activity to a day
     activityAdded: {
       reducer(state, action) {
         const dayActivities = state.activities.filter(
@@ -67,14 +75,22 @@ const itinerarySlice = createSlice({
       },
     },
 
-    // Remove activity
     activityRemoved(state, action) {
-      state.activities = state.activities.filter(
-        (activity) => activity.id !== action.payload
+      const activity = state.activities.find(
+        (item) => item.id === action.payload
       )
+
+      if (!activity) return
+
+      const dayId = activity.dayId
+
+      state.activities = state.activities.filter(
+        (item) => item.id !== action.payload
+      )
+
+      normalizeActivityOrders(state, dayId)
     },
 
-    // Update activity notes
     activityNotesUpdated(state, action) {
       const { id, notes } = action.payload
 
@@ -87,7 +103,6 @@ const itinerarySlice = createSlice({
       }
     },
 
-    // Move activity to another day
     activityMoved(state, action) {
       const { activityId, targetDayId } = action.payload
 
@@ -103,16 +118,14 @@ const itinerarySlice = createSlice({
 
       if (!targetDayExists || activity.dayId === targetDayId) return
 
+      const sourceDayId = activity.dayId
+
       activity.dayId = targetDayId
 
-      const targetActivities = state.activities.filter(
-        (item) => item.dayId === targetDayId
-      )
-
-      activity.order = targetActivities.length - 1
+      normalizeActivityOrders(state, sourceDayId)
+      normalizeActivityOrders(state, targetDayId)
     },
 
-    // Reorder activities up or down
     activityReordered(state, action) {
       const { activityId, direction } = action.payload
 
@@ -133,7 +146,9 @@ const itinerarySlice = createSlice({
       const newIndex =
         direction === "up"
           ? currentIndex - 1
-          : currentIndex + 1
+          : direction === "down"
+            ? currentIndex + 1
+            : currentIndex
 
       if (newIndex < 0 || newIndex >= dayActivities.length) return
 
@@ -147,17 +162,13 @@ const itinerarySlice = createSlice({
 
   extraReducers: (builder) => {
     builder
-      // Cross-slice 1: Clear activities after successful booking
       .addCase(createBooking.fulfilled, (state) => {
         state.activities = []
       })
-
-      // Cross-slice 2: Reset itinerary after logout
       .addCase(userLoggedOut, () => initialState)
   },
 })
 
-// Actions
 export const {
   dayAdded,
   activityAdded,
@@ -167,12 +178,10 @@ export const {
   activityReordered,
 } = itinerarySlice.actions
 
-// Basic selectors
 export const selectItinerary = (state) => state.itinerary
 export const selectDays = (state) => state.itinerary.days
 export const selectActivities = (state) => state.itinerary.activities
 
-// Memoized selector: activities belonging to one day
 export const selectActivitiesForDay = createSelector(
   [selectActivities, (_state, dayId) => dayId],
   (activities, dayId) =>
@@ -181,7 +190,6 @@ export const selectActivitiesForDay = createSelector(
       .sort((a, b) => a.order - b.order)
 )
 
-// Memoized selector: total number of activities
 export const selectActivityCount = createSelector(
   [selectActivities],
   (activities) => activities.length

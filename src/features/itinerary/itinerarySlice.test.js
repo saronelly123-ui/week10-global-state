@@ -66,6 +66,41 @@ describe("Itinerary Slice", () => {
     expect(state.activities).toHaveLength(0)
   })
 
+  it("should normalize activity order after removing an activity", () => {
+    let state = itineraryReducer(undefined, { type: "init" })
+
+    state = itineraryReducer(
+      state,
+      activityAdded(createActivity("Activity A"), "day-1")
+    )
+
+    state = itineraryReducer(
+      state,
+      activityAdded(createActivity("Activity B"), "day-1")
+    )
+
+    state = itineraryReducer(
+      state,
+      activityAdded(createActivity("Activity C"), "day-1")
+    )
+
+    const removedId = state.activities[1].id
+
+    state = itineraryReducer(state, activityRemoved(removedId))
+
+    const activities = selectActivitiesForDay(
+      { itinerary: state },
+      "day-1"
+    )
+
+    expect(activities.map((activity) => activity.title)).toEqual([
+      "Activity A",
+      "Activity C",
+    ])
+
+    expect(activities.map((activity) => activity.order)).toEqual([0, 1])
+  })
+
   it("should update activity notes", () => {
     let state = itineraryReducer(
       undefined,
@@ -102,6 +137,49 @@ describe("Itinerary Slice", () => {
     )
 
     expect(state.activities[0].dayId).toBe("day-2")
+  })
+
+  it("should normalize activity order after moving an activity", () => {
+    let state = itineraryReducer(undefined, { type: "init" })
+
+    state = itineraryReducer(
+      state,
+      activityAdded(createActivity("Activity A"), "day-1")
+    )
+
+    state = itineraryReducer(
+      state,
+      activityAdded(createActivity("Activity B"), "day-1")
+    )
+
+    state = itineraryReducer(
+      state,
+      activityAdded(createActivity("Activity C"), "day-1")
+    )
+
+    const movedId = state.activities[1].id
+
+    state = itineraryReducer(
+      state,
+      activityMoved({
+        activityId: movedId,
+        targetDayId: "day-2",
+      })
+    )
+
+    const dayOne = selectActivitiesForDay(
+      { itinerary: state },
+      "day-1"
+    )
+
+    const dayTwo = selectActivitiesForDay(
+      { itinerary: state },
+      "day-2"
+    )
+
+    expect(dayOne.map((activity) => activity.order)).toEqual([0, 1])
+    expect(dayTwo.map((activity) => activity.order)).toEqual([0])
+    expect(dayTwo[0].title).toBe("Activity B")
   })
 
   it("should reorder activities within a day", () => {
@@ -178,8 +256,6 @@ describe("Itinerary Slice", () => {
     expect(nextState).not.toBe(previousState)
   })
 
-  // Cross-slice test 1:
-  // Successful booking clears itinerary activities
   it("should clear activities after successful booking", () => {
     const initialState = {
       days: [
@@ -208,8 +284,6 @@ describe("Itinerary Slice", () => {
     expect(state.days).toHaveLength(1)
   })
 
-  // Cross-slice test 2:
-  // Failed booking keeps itinerary activities
   it("should keep activities when booking fails", () => {
     const initialState = {
       days: [

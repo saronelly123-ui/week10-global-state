@@ -47,6 +47,7 @@ const initialState = {
   currentBooking: null,
   error: null,
   bookingHistory: [],
+  activeRequestId: null,
 }
 
 const bookingSlice = createSlice({
@@ -54,14 +55,15 @@ const bookingSlice = createSlice({
   initialState,
 
   reducers: {
-    // Reset current booking
+    // Reset current booking and active request tracking
     bookingReset(state) {
       state.status = "idle"
       state.currentBooking = null
       state.error = null
+      state.activeRequestId = null
     },
 
-    // Clear booking history
+    // Clear booking history without changing current booking
     bookingHistoryCleared(state) {
       state.bookingHistory = []
     },
@@ -70,13 +72,19 @@ const bookingSlice = createSlice({
   extraReducers: (builder) => {
     builder
       // Booking request started
-      .addCase(createBooking.pending, (state) => {
+      .addCase(createBooking.pending, (state, action) => {
         state.status = "loading"
         state.error = null
+        state.activeRequestId = action.meta.requestId
       })
 
       // Booking successful
       .addCase(createBooking.fulfilled, (state, action) => {
+        // Ignore stale requests
+        if (state.activeRequestId !== action.meta.requestId) {
+          return
+        }
+
         state.status = "succeeded"
         state.currentBooking = action.payload
 
@@ -90,10 +98,18 @@ const bookingSlice = createSlice({
         )
 
         state.error = null
+        state.activeRequestId = null
       })
 
       // Booking failed or cancelled
       .addCase(createBooking.rejected, (state, action) => {
+        // Ignore stale requests
+        if (state.activeRequestId !== action.meta.requestId) {
+          return
+        }
+
+        state.activeRequestId = null
+
         if (action.meta.aborted) {
           state.status = "idle"
           state.error = null
@@ -141,7 +157,6 @@ export const selectBookingError = (state) =>
 export const selectBookingHistory = (state) =>
   state.booking.bookingHistory
 
-// Get the most recent booking
 export const selectLatestBooking = (state) =>
   state.booking.bookingHistory[0] || null
 

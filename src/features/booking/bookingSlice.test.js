@@ -11,6 +11,12 @@ import bookingReducer, {
 
 import { userLoggedOut } from "../auth/authActions"
 
+const startRequest = (state, requestId) =>
+  bookingReducer(
+    state,
+    createBooking.pending(requestId, {})
+  )
+
 describe("Booking Slice", () => {
   it("should return the initial state", () => {
     const state = bookingReducer(undefined, {
@@ -21,6 +27,7 @@ describe("Booking Slice", () => {
     expect(state.currentBooking).toBe(null)
     expect(state.error).toBe(null)
     expect(state.bookingHistory).toEqual([])
+    expect(state.activeRequestId).toBe(null)
   })
 
   it("should set status to loading when booking starts", () => {
@@ -31,6 +38,7 @@ describe("Booking Slice", () => {
 
     expect(state.status).toBe("loading")
     expect(state.error).toBe(null)
+    expect(state.activeRequestId).toBe("request-1")
   })
 
   it("should save booking when booking succeeds", () => {
@@ -40,14 +48,17 @@ describe("Booking Slice", () => {
       status: "confirmed",
     }
 
+    const pendingState = startRequest(undefined, "request-1")
+
     const state = bookingReducer(
-      undefined,
+      pendingState,
       createBooking.fulfilled(booking, "request-1", {})
     )
 
     expect(state.status).toBe("succeeded")
     expect(state.currentBooking).toEqual(booking)
     expect(state.bookingHistory).toHaveLength(1)
+    expect(state.activeRequestId).toBe(null)
   })
 
   it("should add new bookings without deleting previous history", () => {
@@ -59,10 +70,16 @@ describe("Booking Slice", () => {
       currentBooking: firstBooking,
       error: null,
       bookingHistory: [firstBooking],
+      activeRequestId: null,
     }
 
-    const state = bookingReducer(
+    const pendingState = startRequest(
       initialState,
+      "request-2"
+    )
+
+    const state = bookingReducer(
+      pendingState,
       createBooking.fulfilled(secondBooking, "request-2", {})
     )
 
@@ -85,13 +102,21 @@ describe("Booking Slice", () => {
       id: "BOOK-21",
     }
 
+    const initialState = {
+      status: "succeeded",
+      currentBooking: previousBookings[0],
+      error: null,
+      bookingHistory: previousBookings,
+      activeRequestId: null,
+    }
+
+    const pendingState = startRequest(
+      initialState,
+      "request-21"
+    )
+
     const state = bookingReducer(
-      {
-        status: "succeeded",
-        currentBooking: previousBookings[0],
-        error: null,
-        bookingHistory: previousBookings,
-      },
+      pendingState,
       createBooking.fulfilled(newBooking, "request-21", {})
     )
 
@@ -116,6 +141,7 @@ describe("Booking Slice", () => {
           latestBooking,
           { id: "BOOK-1001" },
         ],
+        activeRequestId: null,
       },
     }
 
@@ -129,6 +155,7 @@ describe("Booking Slice", () => {
         currentBooking: null,
         error: null,
         bookingHistory: [],
+        activeRequestId: null,
       },
     }
 
@@ -136,8 +163,10 @@ describe("Booking Slice", () => {
   })
 
   it("should set error when booking fails", () => {
+    const pendingState = startRequest(undefined, "request-1")
+
     const state = bookingReducer(
-      undefined,
+      pendingState,
       createBooking.rejected(
         null,
         "request-1",
@@ -150,11 +179,14 @@ describe("Booking Slice", () => {
     expect(state.error).toBe(
       "Booking failed. Please try again."
     )
+    expect(state.activeRequestId).toBe(null)
   })
 
   it("should use a fallback message when booking error is missing", () => {
+    const pendingState = startRequest(undefined, "request-1")
+
     const state = bookingReducer(
-      undefined,
+      pendingState,
       createBooking.rejected(
         null,
         "request-1",
@@ -171,13 +203,21 @@ describe("Booking Slice", () => {
   it("should keep booking history when a booking fails", () => {
     const previousBooking = { id: "BOOK-1001" }
 
+    const initialState = {
+      status: "succeeded",
+      currentBooking: previousBooking,
+      error: null,
+      bookingHistory: [previousBooking],
+      activeRequestId: null,
+    }
+
+    const pendingState = startRequest(
+      initialState,
+      "request-2"
+    )
+
     const state = bookingReducer(
-      {
-        status: "loading",
-        currentBooking: previousBooking,
-        error: null,
-        bookingHistory: [previousBooking],
-      },
+      pendingState,
       createBooking.rejected(
         null,
         "request-2",
@@ -192,13 +232,10 @@ describe("Booking Slice", () => {
   })
 
   it("should return to idle when booking is aborted", () => {
+    const pendingState = startRequest(undefined, "request-1")
+
     const state = bookingReducer(
-      {
-        status: "loading",
-        currentBooking: null,
-        error: null,
-        bookingHistory: [],
-      },
+      pendingState,
       createBooking.rejected(
         { name: "AbortError", message: "Aborted" },
         "request-1",
@@ -208,18 +245,22 @@ describe("Booking Slice", () => {
 
     expect(state.status).toBe("idle")
     expect(state.error).toBe(null)
+    expect(state.activeRequestId).toBe(null)
   })
 
   it("should reset current booking without clearing history", () => {
     const previousBooking = { id: "BOOK-1001" }
 
+    const initialState = {
+      status: "succeeded",
+      currentBooking: previousBooking,
+      error: "Previous error",
+      bookingHistory: [previousBooking],
+      activeRequestId: null,
+    }
+
     const state = bookingReducer(
-      {
-        status: "succeeded",
-        currentBooking: previousBooking,
-        error: "Previous error",
-        bookingHistory: [previousBooking],
-      },
+      initialState,
       bookingReset()
     )
 
@@ -227,6 +268,7 @@ describe("Booking Slice", () => {
     expect(state.currentBooking).toBe(null)
     expect(state.error).toBe(null)
     expect(state.bookingHistory).toEqual([previousBooking])
+    expect(state.activeRequestId).toBe(null)
   })
 
   it("should clear history without deleting current booking", () => {
@@ -238,6 +280,7 @@ describe("Booking Slice", () => {
         currentBooking,
         error: null,
         bookingHistory: [currentBooking],
+        activeRequestId: null,
       },
       bookingHistoryCleared()
     )
@@ -253,6 +296,7 @@ describe("Booking Slice", () => {
         currentBooking: { id: "BOOK-1001" },
         error: "Previous error",
         bookingHistory: [{ id: "BOOK-1001" }],
+        activeRequestId: "request-1",
       },
       userLoggedOut()
     )
@@ -261,6 +305,55 @@ describe("Booking Slice", () => {
     expect(state.currentBooking).toBe(null)
     expect(state.error).toBe(null)
     expect(state.bookingHistory).toEqual([])
+    expect(state.activeRequestId).toBe(null)
+  })
+
+  it("should ignore an old successful request after reset", () => {
+    const pendingState = startRequest(undefined, "request-1")
+
+    const resetState = bookingReducer(
+      pendingState,
+      bookingReset()
+    )
+
+    const state = bookingReducer(
+      resetState,
+      createBooking.fulfilled(
+        { id: "BOOK-OLD" },
+        "request-1",
+        {}
+      )
+    )
+
+    expect(state.status).toBe("idle")
+    expect(state.currentBooking).toBe(null)
+    expect(state.bookingHistory).toEqual([])
+    expect(state.activeRequestId).toBe(null)
+  })
+
+  it("should ignore an old failed request after logout", () => {
+    const pendingState = startRequest(undefined, "request-1")
+
+    const logoutState = bookingReducer(
+      pendingState,
+      userLoggedOut()
+    )
+
+    const state = bookingReducer(
+      logoutState,
+      createBooking.rejected(
+        null,
+        "request-1",
+        {},
+        "Old booking error"
+      )
+    )
+
+    expect(state.status).toBe("idle")
+    expect(state.currentBooking).toBe(null)
+    expect(state.error).toBe(null)
+    expect(state.bookingHistory).toEqual([])
+    expect(state.activeRequestId).toBe(null)
   })
 
   it("should prevent a second booking while one is loading", async () => {
@@ -274,6 +367,7 @@ describe("Booking Slice", () => {
           currentBooking: null,
           error: null,
           bookingHistory: [],
+          activeRequestId: "existing-request",
         },
       },
     })

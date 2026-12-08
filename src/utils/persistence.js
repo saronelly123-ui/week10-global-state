@@ -1,4 +1,23 @@
+
 const STORAGE_KEY = "rwanda-explorer-state"
+
+function isValidItinerary(itinerary) {
+  return (
+    itinerary &&
+    Array.isArray(itinerary.days) &&
+    Array.isArray(itinerary.activities)
+  )
+}
+
+function isValidBudget(budget) {
+  return (
+    budget &&
+    typeof budget.totalBudget === "number" &&
+    Number.isFinite(budget.totalBudget) &&
+    budget.totalBudget >= 0 &&
+    Array.isArray(budget.expenses)
+  )
+}
 
 export function loadPersistedState() {
   try {
@@ -9,19 +28,13 @@ export function loadPersistedState() {
     const parsedState = JSON.parse(savedState)
 
     return {
-      itinerary:
-        parsedState.itinerary &&
-        Array.isArray(parsedState.itinerary.days) &&
-        Array.isArray(parsedState.itinerary.activities)
-          ? parsedState.itinerary
-          : undefined,
+      itinerary: isValidItinerary(parsedState.itinerary)
+        ? parsedState.itinerary
+        : undefined,
 
-      budget:
-        parsedState.budget &&
-        typeof parsedState.budget.totalBudget === "number" &&
-        Array.isArray(parsedState.budget.expenses)
-          ? parsedState.budget
-          : undefined,
+      budget: isValidBudget(parsedState.budget)
+        ? parsedState.budget
+        : undefined,
     }
   } catch (error) {
     console.error("Could not load saved app state:", error)
@@ -41,6 +54,6 @@ export function savePersistedState(state) {
       JSON.stringify(stateToSave)
     )
   } catch (error) {
-    console.error("Could not save app state:", error)
+    console.error("Could not save saved app state:", error)
   }
 }

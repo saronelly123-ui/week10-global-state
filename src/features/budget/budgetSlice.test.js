@@ -38,6 +38,21 @@ describe("Budget Slice", () => {
     expect(state.totalBudget).toBe(800000)
   })
 
+  it("should not accept invalid budget values", () => {
+    const initialState = budgetReducer(undefined, { type: "init" })
+
+    const invalidValues = [-100, NaN, Infinity, "invalid"]
+
+    invalidValues.forEach((value) => {
+      const state = budgetReducer(
+        initialState,
+        budgetUpdated(value)
+      )
+
+      expect(state.totalBudget).toBe(500000)
+    })
+  })
+
   it("should add an expense", () => {
     const state = budgetReducer(
       undefined,
@@ -50,6 +65,36 @@ describe("Budget Slice", () => {
 
     expect(state.expenses).toHaveLength(1)
     expect(state.expenses[0].amount).toBe(20000)
+  })
+
+  it("should reject an expense with a negative amount", () => {
+    expect(() =>
+      expenseAdded({
+        title: "Transport",
+        amount: -20000,
+        category: "Transport",
+      })
+    ).toThrow()
+  })
+
+  it("should reject an expense with an invalid amount", () => {
+    expect(() =>
+      expenseAdded({
+        title: "Transport",
+        amount: "invalid",
+        category: "Transport",
+      })
+    ).toThrow()
+  })
+
+  it("should reject an expense without a title", () => {
+    expect(() =>
+      expenseAdded({
+        title: " ",
+        amount: 20000,
+        category: "Transport",
+      })
+    ).toThrow()
   })
 
   it("should remove an expense", () => {
@@ -96,6 +141,32 @@ describe("Budget Slice", () => {
 
     expect(state.expenses[0].title).toBe("Lunch")
     expect(state.expenses[0].amount).toBe(25000)
+  })
+
+  it("should ignore an invalid expense update", () => {
+    const initial = budgetReducer(
+      undefined,
+      expenseAdded({
+        title: "Food",
+        amount: 15000,
+        category: "Food",
+      })
+    )
+
+    const id = initial.expenses[0].id
+
+    const state = budgetReducer(
+      initial,
+      expenseUpdated({
+        id,
+        title: "Lunch",
+        amount: -5000,
+        category: "Food",
+      })
+    )
+
+    expect(state.expenses[0].title).toBe("Food")
+    expect(state.expenses[0].amount).toBe(15000)
   })
 
   it("should calculate total spent", () => {

@@ -6,15 +6,23 @@ const initialState = {
   expenses: [],
 }
 
+const getValidAmount = (value) => {
+  const amount = Number(value)
+
+  return Number.isFinite(amount) && amount >= 0
+    ? amount
+    : null
+}
+
 const budgetSlice = createSlice({
   name: "budget",
   initialState,
 
   reducers: {
     budgetUpdated(state, action) {
-      const amount = Number(action.payload)
+      const amount = getValidAmount(action.payload)
 
-      if (amount >= 0) {
+      if (amount !== null) {
         state.totalBudget = amount
       }
     },
@@ -25,12 +33,21 @@ const budgetSlice = createSlice({
       },
 
       prepare(expense) {
+        const amount = getValidAmount(expense.amount)
+
+        if (
+          !expense.title?.trim() ||
+          amount === null
+        ) {
+          throw new Error("A valid expense title and amount are required")
+        }
+
         return {
           payload: {
             id: crypto.randomUUID(),
-            title: expense.title,
-            amount: Number(expense.amount) || 0,
-            category: expense.category || "Other",
+            title: expense.title.trim(),
+            amount,
+            category: expense.category?.trim() || "Other",
             date: new Date().toISOString(),
           },
         }
@@ -50,10 +67,16 @@ const budgetSlice = createSlice({
         (item) => item.id === id
       )
 
-      if (expense) {
-        expense.title = title
-        expense.amount = Number(amount) || 0
-        expense.category = category
+      const validAmount = getValidAmount(amount)
+
+      if (
+        expense &&
+        title?.trim() &&
+        validAmount !== null
+      ) {
+        expense.title = title.trim()
+        expense.amount = validAmount
+        expense.category = category?.trim() || "Other"
       }
     },
 
@@ -71,14 +94,14 @@ export const {
   budgetReset,
 } = budgetSlice.actions
 
-// Basic selectors
 export const selectBudget = (state) => state.budget
+
 export const selectTotalBudget = (state) =>
   state.budget.totalBudget
+
 export const selectExpenses = (state) =>
   state.budget.expenses
 
-// Total amount spent
 export const selectTotalSpent = createSelector(
   [selectExpenses],
   (expenses) =>
@@ -88,13 +111,11 @@ export const selectTotalSpent = createSelector(
     )
 )
 
-// Remaining budget
 export const selectRemainingBudget = createSelector(
   [selectTotalBudget, selectTotalSpent],
   (budget, spent) => budget - spent
 )
 
-// Budget progress percentage
 export const selectBudgetProgress = createSelector(
   [selectTotalBudget, selectTotalSpent],
   (budget, spent) => {
@@ -107,17 +128,15 @@ export const selectBudgetProgress = createSelector(
   }
 )
 
-// Check if spending exceeds the budget
 export const selectIsOverBudget = createSelector(
   [selectTotalBudget, selectTotalSpent],
   (budget, spent) => spent > budget
 )
 
-// Expenses grouped by category
 export const selectExpensesByCategory = createSelector(
   [selectExpenses],
-  (expenses) => {
-    return expenses.reduce((result, expense) => {
+  (expenses) =>
+    expenses.reduce((result, expense) => {
       const category = expense.category
 
       result[category] =
@@ -125,7 +144,6 @@ export const selectExpensesByCategory = createSelector(
 
       return result
     }, {})
-  }
 )
 
 export default budgetSlice.reducer

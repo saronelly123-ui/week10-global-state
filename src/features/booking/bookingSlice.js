@@ -9,6 +9,7 @@ import { userLoggedOut } from "../auth/authActions"
 // Simulate booking API request
 export const createBooking = createAsyncThunk(
   "booking/createBooking",
+
   async (bookingDetails, { rejectWithValue }) => {
     const delay = Math.floor(Math.random() * 1000 + 500)
 
@@ -29,6 +30,13 @@ export const createBooking = createAsyncThunk(
       status: "confirmed",
       createdAt: new Date().toISOString(),
     }
+  },
+
+  {
+    // Prevent duplicate booking requests
+    condition: (_, { getState }) => {
+      return getState().booking.status !== "loading"
+    },
   }
 )
 

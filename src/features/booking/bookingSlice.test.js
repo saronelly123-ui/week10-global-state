@@ -1,5 +1,6 @@
 
 import { describe, it, expect } from "vitest"
+import { configureStore } from "@reduxjs/toolkit"
 
 import bookingReducer, {
   createBooking,
@@ -162,5 +163,29 @@ describe("Booking Slice", () => {
     expect(state.currentBooking).toBe(null)
     expect(state.error).toBe(null)
     expect(state.bookingHistory).toEqual([])
+  })
+
+  it("should prevent a second booking while one is loading", async () => {
+    const store = configureStore({
+      reducer: {
+        booking: bookingReducer,
+      },
+      preloadedState: {
+        booking: {
+          status: "loading",
+          currentBooking: null,
+          error: null,
+          bookingHistory: [],
+        },
+      },
+    })
+
+    const result = await store.dispatch(
+      createBooking({})
+    )
+
+    expect(result.meta.condition).toBe(true)
+    expect(store.getState().booking.status).toBe("loading")
+    expect(store.getState().booking.bookingHistory).toEqual([])
   })
 })

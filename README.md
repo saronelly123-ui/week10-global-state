@@ -109,6 +109,14 @@ Make sure you have installed:
 
 ```bash
 git clone https://github.com/saronelly123-ui/week10-global-state.git
+
+
+
+## Live Demo
+
+The application is deployed on Vercel.
+
+**Live Website:** https://week10-global-state-two.vercel.app
 ```
 
 ### 2. Navigate to the project folder

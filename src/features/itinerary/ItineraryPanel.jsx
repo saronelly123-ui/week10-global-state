@@ -1,13 +1,13 @@
 
 import { useState } from "react"
 import { useDispatch, useSelector } from "react-redux"
+
 import {
   Plus,
   Trash2,
   ArrowUp,
   ArrowDown,
   CalendarDays,
-  MapPin,
   Wallet,
 } from "lucide-react"
 
@@ -22,6 +22,8 @@ import {
   selectActivitiesForDay,
 } from "./itinerarySlice"
 
+import { bookingReset } from "../booking/bookingSlice"
+
 import { useDestinations } from "../destinations/useDestinations"
 import { usePreferences } from "../../hooks/usePreferences"
 
@@ -29,6 +31,10 @@ function ItineraryPanel() {
   const dispatch = useDispatch()
 
   const days = useSelector(selectDays)
+
+  const bookingStatus = useSelector(
+    (state) => state.itinerary.bookingStatus
+  )
 
   const { data: destinations = [], isLoading } = useDestinations()
 
@@ -49,6 +55,14 @@ function ItineraryPanel() {
     )
 
     if (!destination || !selectedDayId) return
+
+    // Prevent changes while booking is in progress.
+    if (bookingStatus === "loading") return
+
+    // Unlock itinerary after a successful booking.
+    if (bookingStatus === "succeeded") {
+      dispatch(bookingReset())
+    }
 
     dispatch(
       activityAdded(
@@ -138,7 +152,11 @@ function ItineraryPanel() {
 
         <button
           type="submit"
-          disabled={!selectedDestinationId || isLoading}
+          disabled={
+            !selectedDestinationId ||
+            isLoading ||
+            bookingStatus === "loading"
+          }
           className="mt-4 flex items-center gap-2 rounded-lg bg-cyan-600 px-5 py-3 font-semibold text-white hover:bg-cyan-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Plus size={18} />
@@ -163,8 +181,10 @@ function ItineraryPanel() {
 
       {/* Add day button */}
       <button
+        type="button"
         onClick={handleAddDay}
-        className="flex items-center gap-2 rounded-lg border border-cyan-600 px-5 py-3 font-semibold text-cyan-600 hover:bg-cyan-50 dark:hover:bg-slate-800"
+        disabled={bookingStatus === "loading"}
+        className="flex items-center gap-2 rounded-lg border border-cyan-600 px-5 py-3 font-semibold text-cyan-600 hover:bg-cyan-50 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-slate-800"
       >
         <Plus size={18} />
         Add Another Day
@@ -198,21 +218,25 @@ function DayCard({ day, days, dark, formatCurrency }) {
           </h3>
         </div>
 
-        <span className={`rounded-full px-3 py-1 text-xs font-semibold ${
-          dark
-            ? "bg-slate-700 text-slate-300"
-            : "bg-slate-100 text-slate-600"
-        }`}>
+        <span
+          className={`rounded-full px-3 py-1 text-xs font-semibold ${
+            dark
+              ? "bg-slate-700 text-slate-300"
+              : "bg-slate-100 text-slate-600"
+          }`}
+        >
           {activities.length} activities
         </span>
       </div>
 
       {activities.length === 0 ? (
-        <p className={`rounded-lg p-4 text-sm ${
-          dark
-            ? "bg-slate-900 text-slate-400"
-            : "bg-slate-50 text-slate-500"
-        }`}>
+        <p
+          className={`rounded-lg p-4 text-sm ${
+            dark
+              ? "bg-slate-900 text-slate-400"
+              : "bg-slate-50 text-slate-500"
+          }`}
+        >
           No activities planned for this day yet.
         </p>
       ) : (
@@ -234,9 +258,11 @@ function DayCard({ day, days, dark, formatCurrency }) {
                     {activity.title}
                   </h4>
 
-                  <p className={`mt-1 text-sm ${
-                    dark ? "text-slate-400" : "text-slate-500"
-                  }`}>
+                  <p
+                    className={`mt-1 text-sm ${
+                      dark ? "text-slate-400" : "text-slate-500"
+                    }`}
+                  >
                     {activity.type}
                   </p>
 
@@ -247,6 +273,7 @@ function DayCard({ day, days, dark, formatCurrency }) {
                 </div>
 
                 <button
+                  type="button"
                   onClick={() =>
                     dispatch(activityRemoved(activity.id))
                   }
@@ -260,9 +287,11 @@ function DayCard({ day, days, dark, formatCurrency }) {
 
               {/* Notes */}
               <label className="mt-4 block">
-                <span className={`mb-2 block text-xs font-semibold ${
-                  dark ? "text-slate-400" : "text-slate-500"
-                }`}>
+                <span
+                  className={`mb-2 block text-xs font-semibold ${
+                    dark ? "text-slate-400" : "text-slate-500"
+                  }`}
+                >
                   Activity notes
                 </span>
 
@@ -290,6 +319,7 @@ function DayCard({ day, days, dark, formatCurrency }) {
               <div className="mt-3 flex flex-wrap items-center gap-2">
 
                 <button
+                  type="button"
                   onClick={() =>
                     dispatch(
                       activityReordered({
@@ -306,6 +336,7 @@ function DayCard({ day, days, dark, formatCurrency }) {
                 </button>
 
                 <button
+                  type="button"
                   onClick={() =>
                     dispatch(
                       activityReordered({

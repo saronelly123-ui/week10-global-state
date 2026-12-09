@@ -117,6 +117,16 @@ git clone https://github.com/saronelly123-ui/week10-global-state.git
 The application is deployed on Vercel.
 
 **Live Website:** https://week10-global-state-two.vercel.app
+
+
+
+
+## Project Demo Video
+
+Watch the demonstration of Rwanda Explorer Trips:
+
+[Watch Project Demo Video](https://drive.google.com/file/d/1G1jsARl4zmUaMTa4RL4WTZd3Dr5tO5LS/view?usp=sharing)
+
 ```
 
 ### 2. Navigate to the project folder
